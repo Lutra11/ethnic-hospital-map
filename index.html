@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>全国民族医院调研分布图</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; }
+  body {
+    font-family: "KaiTi", "STKaiti", "KaiTi_GB2312", "SimSun", serif;
+    background-color: #f2ead8;
+    overflow: hidden;
+    position: relative;
+  }
+  /* 宣纸质感 */
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(ellipse at 20% 15%, rgba(255,252,242,.75), transparent 55%),
+      radial-gradient(ellipse at 85% 85%, rgba(214,196,160,.5), transparent 55%),
+      repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(160,130,90,.028) 3px),
+      repeating-linear-gradient(90deg, transparent, transparent 2px, rgba(160,130,90,.028) 3px);
+  }
+  /* 四周墨框（挂轴式双线边） */
+  body::after {
+    content: ""; position: fixed; inset: 12px; z-index: 0; pointer-events: none;
+    border: 2px solid #9a7f4e;
+    box-shadow: inset 0 0 0 1px #c9b98c, inset 0 0 0 6px transparent, inset 0 0 0 7px #9a7f4e;
+  }
+  /* 角落装饰 */
+  .corner {
+    position: fixed; width: 34px; height: 34px; z-index: 1; pointer-events: none;
+    border-color: #9a7f4e; border-style: solid; border-width: 0;
+  }
+  .corner.tl { top: 20px; left: 20px; border-top-width: 6px; border-left-width: 6px; }
+  .corner.tr { top: 20px; right: 20px; border-top-width: 6px; border-right-width: 6px; }
+  .corner.bl { bottom: 20px; left: 20px; border-bottom-width: 6px; border-left-width: 6px; }
+  .corner.br { bottom: 20px; right: 20px; border-bottom-width: 6px; border-right-width: 6px; }
+
+  #chart { width: 100%; height: 100%; position: relative; z-index: 1; }
+
+  .header {
+    position: absolute; top: 40px; left: 56px; z-index: 10;
+    pointer-events: none;
+  }
+  .header h1 {
+    display: inline-block;
+    font-size: 34px; font-weight: 700; letter-spacing: 6px;
+    color: #3a2c1a;
+    text-shadow: 1px 1px 0 rgba(255,255,255,.55);
+    vertical-align: middle;
+  }
+  /* 印章 */
+  .seal {
+    display: inline-block; vertical-align: middle;
+    margin-left: 14px; padding: 5px 7px;
+    background: #b03a2e; color: #f7f2e4;
+    font-size: 14px; line-height: 1.25; letter-spacing: 2px;
+    writing-mode: vertical-rl;
+    border-radius: 3px; border: 2px solid #8e2b21;
+    box-shadow: inset 0 0 3px rgba(0,0,0,.28), 1px 2px 3px rgba(90,60,20,.25);
+    transform: rotate(-2deg);
+  }
+  .header p {
+    margin-top: 10px; font-size: 12px; letter-spacing: 5px;
+    color: #8a744e;
+  }
+
+  .tip {
+    position: absolute; top: 44px; right: 56px; z-index: 10;
+    color: #6b573a; font-size: 13px; letter-spacing: 2px;
+    background: rgba(251,246,232,.8);
+    border: 1px solid #b6a479;
+    padding: 8px 16px;
+    box-shadow: 2px 2px 0 rgba(154,127,78,.22);
+  }
+
+  #detail {
+    position: absolute; right: 56px; bottom: 56px; z-index: 20;
+    width: 348px; padding: 24px 26px;
+    background: #fbf6e8;
+    border: 1px solid #9a7f4e;
+    box-shadow: 0 0 0 4px #fbf6e8, 0 0 0 5px #9a7f4e, 0 10px 26px rgba(90,60,20,.28);
+    color: #3a2c1a;
+    display: none;
+  }
+  #detail.show { display: block; animation: pop .25s ease; }
+  @keyframes pop {
+    from { transform: translateY(14px); opacity: 0; }
+    to   { transform: translateY(0);   opacity: 1; }
+  }
+  #detail .badge {
+    display: inline-block; padding: 4px 12px;
+    font-size: 13px; letter-spacing: 2px; color: #f7f2e4;
+    border-radius: 3px; margin-bottom: 12px;
+    box-shadow: inset 0 0 2px rgba(0,0,0,.3), 1px 1px 2px rgba(90,60,20,.25);
+  }
+  #detail h2 {
+    font-size: 20px; letter-spacing: 2px; margin-bottom: 14px;
+    line-height: 1.45; color: #2e2314;
+  }
+  #detail .row {
+    display: flex; font-size: 14px; line-height: 2.1;
+    color: #4d3d26; border-bottom: 1px dashed #cbb98a;
+  }
+  #detail .row .k { width: 76px; flex-shrink: 0; color: #8a744e; letter-spacing: 2px; }
+  #detail .desc {
+    margin-top: 13px; font-size: 14px; line-height: 1.9;
+    color: #5b4a2e; text-align: justify;
+  }
+  #detail .close {
+    position: absolute; top: 12px; right: 14px; cursor: pointer;
+    color: #9a7f4e; font-size: 17px; line-height: 1;
+  }
+  #detail .close:hover { color: #b03a2e; }
+  /* 详情卡片右下角小印 */
+  #detail .mini-seal {
+    position: absolute; right: 16px; bottom: 12px;
+    width: 30px; height: 30px; padding: 3px;
+    border: 2px solid rgba(176,58,46,.65); border-radius: 3px;
+    color: rgba(176,58,46,.75);
+    font-size: 13px; line-height: 1.15; text-align: center;
+    writing-mode: vertical-rl; letter-spacing: 1px;
+    transform: rotate(2deg); pointer-events: none;
+  }
+
+  #loading {
+    position: absolute; inset: 0; z-index: 30;
+    display: flex; align-items: center; justify-content: center;
+    color: #6b573a; font-size: 15px; letter-spacing: 3px;
+    background: #f2ead8;
+  }
+</style>
+</head>
+<body>
+
+<div class="corner tl"></div><div class="corner tr"></div>
+<div class="corner bl"></div><div class="corner br"></div>
+
+<div class="header">
+  <h1>全国民族医院调研分布图</h1>
+  <span class="seal">调研</span>
+  <p>NATIONAL ETHNIC HOSPITAL SURVEY MAP</p>
+</div>
+<div class="tip">点击地图上的标记点查看医院详情 · 点击图例可筛选类别</div>
+
+<div id="chart"></div>
+
+<div id="detail">
+  <span class="close" onclick="hideDetail()">&#10005;</span>
+  <span class="badge" id="d-badge"></span>
+  <h2 id="d-name"></h2>
+  <div class="row"><span class="k">所在地区</span><span id="d-region"></span></div>
+  <div class="row"><span class="k">医药类别</span><span id="d-cat"></span></div>
+  <div class="row"><span class="k">经纬度</span><span id="d-coord"></span></div>
+  <div class="desc" id="d-desc"></div>
+  <span class="mini-seal">民族医</span>
+</div>
+
+<div id="loading">地图数据加载中，请稍候……</div>
+
+<script src="https://cdn.bootcdn.net/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+<script>
+  window.echarts || document.write('<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"><\/script>');
+</script>
+<script>
+/* ================== 调研点数据（可直接在此修改/增删） ==================
+ * name     医院名称        coord [经度, 纬度]     category 医药类别
+ * region   所在地区        desc     调研说明
+ * ==================================================================== */
+const CATEGORIES = {
+  '藏医药':      { color: '#b03a2e' },
+  '蒙医药':      { color: '#1f5a8d' },
+  '维吾尔医药':  { color: '#4a7c59' },
+  '傣医药':      { color: '#c09030' },
+  '壮医药':      { color: '#2e7e7e' },
+  '苗·土家医药': { color: '#7d5290' },
+  '朝医药':      { color: '#9c5333' }
+};
+
+const hospitals = [
+  { name: '北京藏医院',                 region: '北京市',           category: '藏医药',     coord: [116.40, 39.90],  desc: '全国唯一的省级藏医专科医院，调研藏医药在京诊疗与科研情况。' },
+  { name: '西藏自治区藏医院',           region: '西藏 · 拉萨',      category: '藏医药',     coord: [91.14, 29.65],   desc: '藏医药龙头医院，调研藏医诊疗体系与药材资源现状。' },
+  { name: '青海省藏医院',               region: '青海 · 西宁',      category: '藏医药',     coord: [101.74, 36.56],  desc: '青海藏医药临床基地，重点调研藏药制剂与传承教育。' },
+  { name: '甘南州藏医医院',             region: '甘肃 · 合作',      category: '藏医药',     coord: [102.91, 35.00],  desc: '安多地区重要藏医机构，调研基层藏医药服务能力。' },
+  { name: '内蒙古国际蒙医医院',         region: '内蒙古 · 呼和浩特', category: '蒙医药',     coord: [111.75, 40.84],  desc: '蒙医药国际交流窗口医院，调研五疗特色技术开展情况。' },
+  { name: '新疆维吾尔自治区维吾尔医医院', region: '新疆 · 乌鲁木齐',  category: '维吾尔医药', coord: [87.62, 43.79],   desc: '维吾尔医药中心医院，调研维医特色诊疗与药方整理。' },
+  { name: '和田地区维吾尔医医院',       region: '新疆 · 和田',      category: '维吾尔医药', coord: [79.91, 37.11],   desc: '维吾尔医药南疆重要基地，调研药材种植与基层覆盖。' },
+  { name: '广西壮族自治区民族医院',     region: '广西 · 南宁',      category: '壮医药',     coord: [108.32, 22.82],  desc: '壮瑶医药临床研究基地，调研壮医药技法传承与应用。' },
+  { name: '西双版纳州傣医医院',         region: '云南 · 景洪',      category: '傣医药',     coord: [100.80, 22.01],  desc: '全国唯一的傣医州级医院，调研傣医经典方与特色疗法。' },
+  { name: '湘西州民族中医院',           region: '湖南 · 吉首',      category: '苗·土家医药', coord: [109.74, 28.31],  desc: '土家族苗族自治州中心医院，调研民族医药中西结合模式。' },
+  { name: '黔东南州民族医药研究院',     region: '贵州 · 凯里',      category: '苗·土家医药', coord: [107.98, 26.58],  desc: '苗医药研究重镇，调研苗药资源普查与成果转化。' },
+  { name: '延边朝医医院',               region: '吉林 · 延吉',      category: '朝医药',     coord: [129.51, 42.91],  desc: '朝鲜族医药专门医院，调研朝医药特色科室建设。' }
+];
+
+/* ============================ 初始化图表 ============================ */
+const chartDom = document.getElementById('chart');
+const detailDom = document.getElementById('detail');
+let chart;
+
+fetch('https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json')
+  .then(r => r.json())
+  .then(geo => {
+    document.getElementById('loading').style.display = 'none';
+    echarts.registerMap('china', geo);
+    chart = echarts.init(chartDom);
+    chart.setOption(buildOption());
+    chart.on('click', p => {
+      if (p.seriesType === 'effectScatter' && p.data && p.data.hospital) {
+        showDetail(p.data.hospital);
+      } else {
+        hideDetail();
+      }
+    });
+    window.addEventListener('resize', () => chart && chart.resize());
+  })
+  .catch(() => {
+    document.getElementById('loading').textContent =
+      '地图数据加载失败：请检查网络后刷新页面（需联网加载地图 GeoJSON 与 ECharts）';
+  });
+
+function buildOption() {
+  // 按类别分组，生成多个 series（图例即可按类别筛选）
+  const series = Object.keys(CATEGORIES).map(cat => ({
+    name: cat,
+    type: 'effectScatter',
+    coordinateSystem: 'geo',
+    symbolSize: 13,
+    rippleEffect: { scale: 3.2, brushType: 'stroke' },
+    itemStyle: { color: CATEGORIES[cat].color, shadowBlur: 6, shadowColor: CATEGORIES[cat].color },
+    label: {
+      show: false,
+      position: 'top',
+      formatter: '{b}',
+      color: '#3a2c1a',
+      fontSize: 13,
+      fontFamily: 'KaiTi, STKaiti, SimSun, serif'
+    },
+    emphasis: { label: { show: true } },
+    data: hospitals
+      .filter(h => h.category === cat)
+      .map(h => ({
+        name: h.name,
+        value: h.coord,
+        hospital: h
+      }))
+  }));
+
+  return {
+    backgroundColor: 'transparent',
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: 'rgba(251,246,232,.95)',
+      borderColor: '#9a7f4e',
+      borderWidth: 1,
+      padding: [10, 14],
+      textStyle: { color: '#3a2c1a', fontSize: 13, fontFamily: 'KaiTi, STKaiti, SimSun, serif' },
+      extraCssText: 'box-shadow: 2px 2px 0 rgba(154,127,78,.25);',
+      formatter: p => {
+        if (p.seriesType !== 'effectScatter') return p.name;
+        const h = p.data.hospital;
+        return `<b style="font-size:14px">${h.name}</b><br/>
+                ${h.region} · ${h.category}<br/>
+                <span style="color:#8a744e">点击查看详情</span>`;
+      }
+    },
+    legend: {
+      type: 'plain',
+      orient: 'vertical',
+      right: 40,
+      bottom: 64,
+      data: Object.keys(CATEGORIES),
+      backgroundColor: 'rgba(251,246,232,.82)',
+      borderColor: '#b6a479',
+      borderWidth: 1,
+      padding: [12, 16],
+      textStyle: { color: '#4d3d26', fontSize: 13, fontFamily: 'KaiTi, STKaiti, SimSun, serif' },
+      inactiveColor: '#c3b490',
+      itemWidth: 14,
+      itemHeight: 10
+    },
+    geo: {
+      map: 'china',
+      roam: true,
+      zoom: 1.15,
+      scaleLimit: { min: 1, max: 8 },
+      label: {
+        show: false,
+        color: '#6b573a',
+        fontSize: 12,
+        fontFamily: 'KaiTi, STKaiti, SimSun, serif'
+      },
+      itemStyle: {
+        areaColor: '#ece2c8',
+        borderColor: 'rgba(154,127,78,.55)',
+        borderWidth: 1,
+        shadowColor: 'rgba(90,60,20,.22)',
+        shadowBlur: 10
+      },
+      emphasis: {
+        label: { show: true, color: '#3a2c1a', fontSize: 12 },
+        itemStyle: { areaColor: '#e3d2ac' }
+      },
+      select: { disabled: true }
+    },
+    series
+  };
+}
+
+/* ============================ 详情面板 ============================ */
+function showDetail(h) {
+  document.getElementById('d-badge').textContent = h.category;
+  document.getElementById('d-badge').style.background = CATEGORIES[h.category].color;
+  document.getElementById('d-name').textContent = h.name;
+  document.getElementById('d-region').textContent = h.region;
+  document.getElementById('d-cat').textContent = h.category;
+  document.getElementById('d-coord').textContent = h.coord[0] + '°E, ' + h.coord[1] + '°N';
+  document.getElementById('d-desc').textContent = h.desc;
+  detailDom.classList.add('show');
+}
+function hideDetail() { detailDom.classList.remove('show'); }
+</script>
+</body>
+</html>
