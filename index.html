@@ -160,9 +160,9 @@
 
 <div id="loading">地图数据加载中，请稍候……</div>
 
-<script src="https://cdn.bootcdn.net/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+<script src="echarts.min.js"></script>
 <script>
-  window.echarts || document.write('<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"><\/script>');
+  window.echarts || document.write('<script src="https://cdn.bootcdn.net/ajax/libs/echarts/5.5.0/echarts.min.js"><\/script>');
 </script>
 <script>
 /* ================== 调研点数据（可直接在此修改/增删） ==================
@@ -199,26 +199,36 @@ const chartDom = document.getElementById('chart');
 const detailDom = document.getElementById('detail');
 let chart;
 
-fetch('https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json')
-  .then(r => r.json())
-  .then(geo => {
-    document.getElementById('loading').style.display = 'none';
-    echarts.registerMap('china', geo);
-    chart = echarts.init(chartDom);
-    chart.setOption(buildOption());
-    chart.on('click', p => {
-      if (p.seriesType === 'effectScatter' && p.data && p.data.hospital) {
-        showDetail(p.data.hospital);
-      } else {
-        hideDetail();
-      }
-    });
-    window.addEventListener('resize', () => chart && chart.resize());
-  })
-  .catch(() => {
-    document.getElementById('loading').textContent =
-      '地图数据加载失败：请检查网络后刷新页面（需联网加载地图 GeoJSON 与 ECharts）';
+/* 地图数据源：优先本地，失败时回退到在线源 */
+const GEO_SOURCES = ['china.geo.json', 'https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json'];
+
+function initChart(geo) {
+  document.getElementById('loading').style.display = 'none';
+  echarts.registerMap('china', geo);
+  chart = echarts.init(chartDom);
+  chart.setOption(buildOption());
+  chart.on('click', p => {
+    if (p.seriesType === 'effectScatter' && p.data && p.data.hospital) {
+      showDetail(p.data.hospital);
+    } else {
+      hideDetail();
+    }
   });
+  window.addEventListener('resize', () => chart && chart.resize());
+}
+
+function loadGeo(i) {
+  if (i >= GEO_SOURCES.length) {
+    document.getElementById('loading').textContent =
+      '地图数据加载失败：请刷新页面重试';
+    return;
+  }
+  fetch(GEO_SOURCES[i], { cache: 'force-cache' })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(initChart)
+    .catch(() => loadGeo(i + 1));
+}
+loadGeo(0);
 
 function buildOption() {
   // 按类别分组，生成多个 series（图例即可按类别筛选）
