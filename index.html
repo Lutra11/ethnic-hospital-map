@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>全国民族医院调研分布图</title>
+<title>全国民族医药调研分布图</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { width: 100%; height: 100%; }
@@ -78,7 +78,7 @@
 
   #detail {
     position: absolute; right: 56px; bottom: 56px; z-index: 20;
-    width: 348px; padding: 24px 26px;
+    width: 356px; padding: 22px 26px;
     background: #fbf6e8;
     border: 1px solid #9a7f4e;
     box-shadow: 0 0 0 4px #fbf6e8, 0 0 0 5px #9a7f4e, 0 10px 26px rgba(90,60,20,.28);
@@ -89,6 +89,10 @@
   @keyframes pop {
     from { transform: translateY(14px); opacity: 0; }
     to   { transform: translateY(0);   opacity: 1; }
+  }
+  #detail .seq {
+    font-size: 12px; letter-spacing: 3px; color: #8a744e;
+    margin-bottom: 4px;
   }
   #detail .badge {
     display: inline-block; padding: 4px 12px;
@@ -139,22 +143,25 @@
 <div class="corner bl"></div><div class="corner br"></div>
 
 <div class="header">
-  <h1>全国民族医院调研分布图</h1>
+  <h1>全国民族医药调研分布图</h1>
   <span class="seal">调研</span>
-  <p>NATIONAL ETHNIC HOSPITAL SURVEY MAP</p>
+  <p>NATIONAL ETHNIC MEDICINE SURVEY MAP</p>
 </div>
-<div class="tip">点击地图上的标记点查看医院详情 · 点击图例可筛选类别</div>
+<div class="tip">点击地图上的标记点查看调研点位详情 · 点击图例可筛选类别</div>
 
 <div id="chart"></div>
 
 <div id="detail">
   <span class="close" onclick="hideDetail()">&#10005;</span>
+  <div class="seq" id="d-seq"></div>
   <span class="badge" id="d-badge"></span>
   <h2 id="d-name"></h2>
-  <div class="row"><span class="k">所在地区</span><span id="d-region"></span></div>
+  <div class="row"><span class="k">所在省份</span><span id="d-prov"></span></div>
+  <div class="row"><span class="k">所在市州</span><span id="d-city"></span></div>
   <div class="row"><span class="k">医药类别</span><span id="d-cat"></span></div>
-  <div class="row"><span class="k">经纬度</span><span id="d-coord"></span></div>
-  <div class="desc" id="d-desc"></div>
+  <div class="row"><span class="k">指导导师</span><span id="d-tutor"></span></div>
+  <div class="row"><span class="k">导师身份</span><span id="d-role"></span></div>
+  <div class="desc" id="d-note"></div>
   <span class="mini-seal">民族医</span>
 </div>
 
@@ -165,39 +172,76 @@
   window.echarts || document.write('<script src="https://cdn.bootcdn.net/ajax/libs/echarts/5.5.0/echarts.min.js"><\/script>');
 </script>
 <script>
-/* ================== 调研点数据（可直接在此修改/增删） ==================
- * name     医院名称        coord [经度, 纬度]     category 医药类别
- * region   所在地区        desc     调研说明
- * ==================================================================== */
+/* ============== 调研点位数据（来自调研安排表，可直接在此修改/增删） ==============
+ * seq 序号  county 县（区/市）  prov 省级行政区  city 市/州
+ * cat  民族医药类别  tutor 指导导师  role 导师身份
+ * note 备注  coord [经度, 纬度]
+ * ============================================================================ */
 const CATEGORIES = {
-  '藏医药':      { color: '#b03a2e' },
-  '蒙医药':      { color: '#1f5a8d' },
-  '维吾尔医药':  { color: '#4a7c59' },
-  '傣医药':      { color: '#c09030' },
-  '壮医药':      { color: '#2e7e7e' },
-  '苗·土家医药': { color: '#7d5290' },
-  '朝医药':      { color: '#9c5333' }
+  '瑶医药':      { color: '#b03a2e' },
+  '壮医药':      { color: '#c96a2b' },
+  '侗医药':      { color: '#4a7c59' },
+  '苗医药':      { color: '#1f5a8d' },
+  '畲医药':      { color: '#ba9b2e' },
+  '哈萨克医药':  { color: '#7d5290' },
+  '傣医药':      { color: '#2e7e7e' },
+  '彝医药':      { color: '#8a5a3b' }
 };
 
-const hospitals = [
-  { name: '北京藏医院',                 region: '北京市',           category: '藏医药',     coord: [116.40, 39.90],  desc: '全国唯一的省级藏医专科医院，调研藏医药在京诊疗与科研情况。' },
-  { name: '西藏自治区藏医院',           region: '西藏 · 拉萨',      category: '藏医药',     coord: [91.14, 29.65],   desc: '藏医药龙头医院，调研藏医诊疗体系与药材资源现状。' },
-  { name: '青海省藏医院',               region: '青海 · 西宁',      category: '藏医药',     coord: [101.74, 36.56],  desc: '青海藏医药临床基地，重点调研藏药制剂与传承教育。' },
-  { name: '甘南州藏医医院',             region: '甘肃 · 合作',      category: '藏医药',     coord: [102.91, 35.00],  desc: '安多地区重要藏医机构，调研基层藏医药服务能力。' },
-  { name: '内蒙古国际蒙医医院',         region: '内蒙古 · 呼和浩特', category: '蒙医药',     coord: [111.75, 40.84],  desc: '蒙医药国际交流窗口医院，调研五疗特色技术开展情况。' },
-  { name: '新疆维吾尔自治区维吾尔医医院', region: '新疆 · 乌鲁木齐',  category: '维吾尔医药', coord: [87.62, 43.79],   desc: '维吾尔医药中心医院，调研维医特色诊疗与药方整理。' },
-  { name: '和田地区维吾尔医医院',       region: '新疆 · 和田',      category: '维吾尔医药', coord: [79.91, 37.11],   desc: '维吾尔医药南疆重要基地，调研药材种植与基层覆盖。' },
-  { name: '广西壮族自治区民族医院',     region: '广西 · 南宁',      category: '壮医药',     coord: [108.32, 22.82],  desc: '壮瑶医药临床研究基地，调研壮医药技法传承与应用。' },
-  { name: '西双版纳州傣医医院',         region: '云南 · 景洪',      category: '傣医药',     coord: [100.80, 22.01],  desc: '全国唯一的傣医州级医院，调研傣医经典方与特色疗法。' },
-  { name: '湘西州民族中医院',           region: '湖南 · 吉首',      category: '苗·土家医药', coord: [109.74, 28.31],  desc: '土家族苗族自治州中心医院，调研民族医药中西结合模式。' },
-  { name: '黔东南州民族医药研究院',     region: '贵州 · 凯里',      category: '苗·土家医药', coord: [107.98, 26.58],  desc: '苗医药研究重镇，调研苗药资源普查与成果转化。' },
-  { name: '延边朝医医院',               region: '吉林 · 延吉',      category: '朝医药',     coord: [129.51, 42.91],  desc: '朝鲜族医药专门医院，调研朝医药特色科室建设。' }
+const points = [
+  { seq: 1,  county: '金秀瑶族自治县',     prov: '广西壮族自治区',   city: '来宾市',                 cat: '瑶医药',     tutor: '黄国东',             role: '行业导师', note: '瑶医药核心点位',                 coord: [110.1302, 24.0824] },
+  { seq: 2,  county: '武鸣区',           prov: '广西壮族自治区',   city: '南宁市',                 cat: '壮医药',     tutor: '黄国东',             role: '行业导师', note: '壮族人口聚居区',                 coord: [108.2497, 23.2716] },
+  { seq: 3,  county: '那坡县',           prov: '广西壮族自治区',   city: '百色市',                 cat: '壮医药',     tutor: '黄国东',             role: '行业导师', note: '壮族聚居县',                     coord: [105.8162, 23.2590] },
+  { seq: 4,  county: '宁明县',           prov: '广西壮族自治区',   city: '崇左市',                 cat: '壮医药',     tutor: '黄国东',             role: '行业导师', note: '壮族聚居县',                     coord: [107.2829, 22.0233] },
+  { seq: 5,  county: '通道侗族自治县',   prov: '湖南省',           city: '怀化市',                 cat: '侗医药',     tutor: '张在其',             role: '行业导师', note: '侗医药核心点位',                 coord: [109.6875, 26.2439] },
+  { seq: 6,  county: '新晃侗族自治县',   prov: '湖南省',           city: '怀化市',                 cat: '侗医药',     tutor: '张在其',             role: '行业导师', note: '侗医药',                         coord: [109.1090, 27.2347] },
+  { seq: 7,  county: '三江侗族自治县',   prov: '广西壮族自治区',   city: '柳州市',                 cat: '侗医药',     tutor: '张在其',             role: '行业导师', note: '侗族聚居县',                     coord: [109.6031, 25.7870] },
+  { seq: 8,  county: '黎平县',           prov: '贵州省',           city: '黔东南苗族侗族自治州',   cat: '侗医药',     tutor: '张在其',             role: '行业导师', note: '侗族大县',                       coord: [109.0393, 26.2060] },
+  { seq: 9,  county: '靖州苗族侗族自治县', prov: '湖南省',           city: '怀化市',                 cat: '苗医药',     tutor: '宋筑',               role: '行业导师', note: '苗侗联合自治县，苗医药',         coord: [109.5709, 26.5570] },
+  { seq: 10, county: '雷山县',           prov: '贵州省',           city: '黔东南苗族侗族自治州',   cat: '苗医药',     tutor: '宋筑',               role: '行业导师', note: '苗族聚居县',                     coord: [108.0753, 26.3825] },
+  { seq: 11, county: '锦屏县',           prov: '贵州省',           city: '黔东南苗族侗族自治州',   cat: '苗医药',     tutor: '宋筑',               role: '行业导师', note: '苗族聚居县',                     coord: [109.1939, 26.6775] },
+  { seq: 12, county: '彭水苗族土家族自治县', prov: '重庆市',       city: '—',                      cat: '苗医药',     tutor: '宋筑',               role: '行业导师', note: '渝东南苗医药重要聚居地',         coord: [108.1611, 29.2963] },
+  { seq: 13, county: '景宁畲族自治县',   prov: '浙江省',           city: '丽水市',                 cat: '畲医药',     tutor: '雷后兴',             role: '行业导师', note: '全国唯一畲族自治县',             coord: [119.6311, 27.9773] },
+  { seq: 14, county: '特克斯县',         prov: '新疆维吾尔自治区', city: '伊犁哈萨克自治州',       cat: '哈萨克医药', tutor: '木拉提·克扎衣别克', role: '行业导师', note: '哈萨克族聚居县',                 coord: [81.6795, 42.8995] },
+  { seq: 15, county: '昭苏县',           prov: '新疆维吾尔自治区', city: '伊犁哈萨克自治州',       cat: '哈萨克医药', tutor: '木拉提·克扎衣别克', role: '行业导师', note: '哈萨克族聚居县',                 coord: [81.0022, 42.7756] },
+  { seq: 16, county: '景洪市',           prov: '云南省',           city: '西双版纳傣族自治州',     cat: '傣医药',     tutor: '李晓花',             role: '行业导师', note: '傣医药核心点位',                 coord: [100.7984, 22.0148] },
+  { seq: 17, county: '楚雄市',           prov: '云南省',           city: '楚雄彝族自治州',         cat: '彝医药',     tutor: '李林森',             role: '校内导师', note: '彝族医药',                       coord: [101.5446, 25.0359] },
+  { seq: 18, county: '双柏县',           prov: '云南省',           city: '楚雄彝族自治州',         cat: '彝医药',     tutor: '李林森',             role: '校内导师', note: '彝族医药',                       coord: [101.6326, 24.5290] }
 ];
+
+/* ============================ 省份配色（各省份颜色互不相同） ============================ */
+/* 悬停时该省颜色渐变加深（stateAnimation 过渡动画），移开后渐变复原 */
+const PROVINCE_COLORS = {
+  '广西壮族自治区':   '#c96a2b',
+  '湖南省':           '#4a7c59',
+  '贵州省':           '#1f5a8d',
+  '重庆市':           '#8a5a3b',
+  '浙江省':           '#ba9b2e',
+  '新疆维吾尔自治区': '#7d5290',
+  '云南省':           '#2e7e7e'
+};
+
+function darken(hex, k) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.round((n >> 16 & 255) * k);
+  const g = Math.round((n >> 8 & 255) * k);
+  const b = Math.round((n & 255) * k);
+  return 'rgb(' + r + ',' + g + ',' + b + ')';
+}
+
+const regions = Object.keys(PROVINCE_COLORS).map(name => ({
+  name: name,
+  itemStyle: { areaColor: PROVINCE_COLORS[name] },
+  emphasis: {
+    label: { show: false },
+    itemStyle: { areaColor: darken(PROVINCE_COLORS[name], 0.68) }
+  }
+}));
 
 /* ============================ 初始化图表 ============================ */
 const chartDom = document.getElementById('chart');
 const detailDom = document.getElementById('detail');
-let chart;
+var chart;
 
 /* 地图数据源：优先本地，失败时回退到在线源 */
 const GEO_SOURCES = ['china.geo.json', 'https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json'];
@@ -208,8 +252,8 @@ function initChart(geo) {
   chart = echarts.init(chartDom);
   chart.setOption(buildOption());
   chart.on('click', p => {
-    if (p.seriesType === 'effectScatter' && p.data && p.data.hospital) {
-      showDetail(p.data.hospital);
+    if (p.seriesType === 'effectScatter' && p.data && p.data.point) {
+      showDetail(p.data.point);
     } else {
       hideDetail();
     }
@@ -238,7 +282,13 @@ function buildOption() {
     coordinateSystem: 'geo',
     symbolSize: 13,
     rippleEffect: { scale: 3.2, brushType: 'stroke' },
-    itemStyle: { color: CATEGORIES[cat].color, shadowBlur: 6, shadowColor: CATEGORIES[cat].color },
+    itemStyle: {
+      color: CATEGORIES[cat].color,
+      borderColor: '#fbf6e8',
+      borderWidth: 1.5,
+      shadowBlur: 6,
+      shadowColor: CATEGORIES[cat].color
+    },
     label: {
       show: false,
       position: 'top',
@@ -248,17 +298,19 @@ function buildOption() {
       fontFamily: 'KaiTi, STKaiti, SimSun, serif'
     },
     emphasis: { label: { show: true } },
-    data: hospitals
-      .filter(h => h.category === cat)
-      .map(h => ({
-        name: h.name,
-        value: h.coord,
-        hospital: h
+    data: points
+      .filter(p => p.cat === cat)
+      .map(p => ({
+        name: p.county,
+        value: p.coord,
+        point: p
       }))
   }));
 
   return {
     backgroundColor: 'transparent',
+    // 省份悬停时颜色渐变加深 / 移开渐变复原的过渡动画
+    stateAnimation: { duration: 450, easing: 'cubicOut' },
     tooltip: {
       trigger: 'item',
       backgroundColor: 'rgba(251,246,232,.95)',
@@ -269,9 +321,9 @@ function buildOption() {
       extraCssText: 'box-shadow: 2px 2px 0 rgba(154,127,78,.25);',
       formatter: p => {
         if (p.seriesType !== 'effectScatter') return p.name;
-        const h = p.data.hospital;
-        return `<b style="font-size:14px">${h.name}</b><br/>
-                ${h.region} · ${h.category}<br/>
+        const d = p.data.point;
+        return `<b style="font-size:14px">${d.county}</b><br/>
+                ${d.prov}${d.city && d.city !== '—' ? ' · ' + d.city : ''} · ${d.cat}<br/>
                 <span style="color:#8a744e">点击查看详情</span>`;
       }
     },
@@ -308,25 +360,32 @@ function buildOption() {
         shadowColor: 'rgba(90,60,20,.22)',
         shadowBlur: 10
       },
+      /* 非调研省份悬停：仅在原底色上轻微加深 */
       emphasis: {
-        label: { show: true, color: '#3a2c1a', fontSize: 12 },
+        label: { show: false },
         itemStyle: { areaColor: '#e3d2ac' }
       },
-      select: { disabled: true }
+      select: { disabled: true },
+      /* 调研省份：各自独立配色，悬停渐变加深 */
+      regions
     },
     series
   };
 }
 
 /* ============================ 详情面板 ============================ */
-function showDetail(h) {
-  document.getElementById('d-badge').textContent = h.category;
-  document.getElementById('d-badge').style.background = CATEGORIES[h.category].color;
-  document.getElementById('d-name').textContent = h.name;
-  document.getElementById('d-region').textContent = h.region;
-  document.getElementById('d-cat').textContent = h.category;
-  document.getElementById('d-coord').textContent = h.coord[0] + '°E, ' + h.coord[1] + '°N';
-  document.getElementById('d-desc').textContent = h.desc;
+function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+function showDetail(d) {
+  document.getElementById('d-seq').textContent = '点位 ' + pad2(d.seq) + ' / ' + pad2(points.length);
+  document.getElementById('d-badge').textContent = d.cat;
+  document.getElementById('d-badge').style.background = CATEGORIES[d.cat].color;
+  document.getElementById('d-name').textContent = d.county;
+  document.getElementById('d-prov').textContent = d.prov;
+  document.getElementById('d-city').textContent = d.city;
+  document.getElementById('d-cat').textContent = d.cat;
+  document.getElementById('d-tutor').textContent = d.tutor;
+  document.getElementById('d-role').textContent = d.role;
+  document.getElementById('d-note').textContent = d.note;
   detailDom.classList.add('show');
 }
 function hideDetail() { detailDom.classList.remove('show'); }
