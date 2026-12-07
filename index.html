@@ -252,7 +252,7 @@ function initChart(geo) {
   chart = echarts.init(chartDom);
   chart.setOption(buildOption());
   chart.on('click', p => {
-    if (p.seriesType === 'effectScatter' && p.data && p.data.point) {
+    if (p.seriesType === 'scatter' && p.data && p.data.point) {
       showDetail(p.data.point);
     } else {
       hideDetail();
@@ -275,13 +275,12 @@ function loadGeo(i) {
 loadGeo(0);
 
 function buildOption() {
-  // 按类别分组，生成多个 series（图例即可按类别筛选）
+  // 按类别分组，生成多个 series（图例即可按类别筛选）；标注常显，无需点击
   const series = Object.keys(CATEGORIES).map(cat => ({
     name: cat,
-    type: 'effectScatter',
+    type: 'scatter',
     coordinateSystem: 'geo',
-    symbolSize: 13,
-    rippleEffect: { scale: 3.2, brushType: 'stroke' },
+    symbolSize: 11,
     itemStyle: {
       color: CATEGORIES[cat].color,
       borderColor: '#fbf6e8',
@@ -290,14 +289,25 @@ function buildOption() {
       shadowColor: CATEGORIES[cat].color
     },
     label: {
-      show: false,
+      show: true,
       position: 'top',
-      formatter: '{b}',
-      color: '#3a2c1a',
-      fontSize: 13,
-      fontFamily: 'KaiTi, STKaiti, SimSun, serif'
+      distance: 5,
+      formatter: p => {
+        const d = p.data.point;
+        return `{n|${pad2(d.seq)} ${d.county}}\n{c|${d.cat}}`;
+      },
+      rich: {
+        n: { fontSize: 12, fontWeight: 'bold', color: '#2e2314', lineHeight: 17, fontFamily: 'KaiTi, STKaiti, SimSun, serif' },
+        c: { fontSize: 10, color: '#8a744e', lineHeight: 12, fontFamily: 'KaiTi, STKaiti, SimSun, serif' }
+      },
+      backgroundColor: 'rgba(251,246,232,.92)',
+      borderColor: 'rgba(154,127,78,.5)',
+      borderWidth: 1,
+      borderRadius: 2,
+      padding: [2, 5]
     },
-    emphasis: { label: { show: true } },
+    /* 点位密集时标签自动上下错开，避免相互遮挡 */
+    labelLayout: { moveOverlap: 'shiftY', hideOverlap: false },
     data: points
       .filter(p => p.cat === cat)
       .map(p => ({
@@ -320,7 +330,7 @@ function buildOption() {
       textStyle: { color: '#3a2c1a', fontSize: 13, fontFamily: 'KaiTi, STKaiti, SimSun, serif' },
       extraCssText: 'box-shadow: 2px 2px 0 rgba(154,127,78,.25);',
       formatter: p => {
-        if (p.seriesType !== 'effectScatter') return p.name;
+        if (p.seriesType !== 'scatter') return p.name;
         const d = p.data.point;
         return `<b style="font-size:14px">${d.county}</b><br/>
                 ${d.prov}${d.city && d.city !== '—' ? ' · ' + d.city : ''} · ${d.cat}<br/>
